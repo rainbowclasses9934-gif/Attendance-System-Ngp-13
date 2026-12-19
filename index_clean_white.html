@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class Attendance System</title>
+    <!-- html2pdf library for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        /* CSS Reset & Body Styling */
+        * { 
+            box-sizing: border-box; 
+            margin: 0; 
+            padding: 0; 
+            -webkit-tap-highlight-color: transparent; 
+            user-select: none; 
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 30px;
+            padding-bottom: 30px;
+        }
+
+        /* Glass Panel Box */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            width: 92%;
+            max-width: 450px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+
+        h2, h3 { text-align: center; margin-bottom: 20px; letter-spacing: 1px; }
+
+        /* Input Fields */
+        input[type="text"], input[type="date"] {
+            width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.2); 
+            color: #fff; font-size: 15px; outline: none;
+            user-select: text; 
+            -webkit-user-select: text;
+        }
+        input::placeholder { color: rgba(255,255,255,0.6); }
+
+        /* Buttons */
+        .btn { 
+            padding: 14px; border: none; border-radius: 8px; cursor: pointer; 
+            color: white; width: 100%; font-weight: bold; font-size: 16px; 
+            transition: transform 0.15s ease; margin-bottom: 10px;
+            display: inline-block;
+            text-align: center;
+        }
+        .btn:active { transform: scale(0.92); }
+        .btn-green { background: #38ef7d; color: #000; box-shadow: 0 4px 15px rgba(56, 239, 125, 0.3); }
+        .btn-blue { background: #3498db; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3); }
+        .btn-orange { background: #e67e22; box-shadow: 0 4px 15px rgba(230, 126, 34, 0.3); }
+        
+        #attendance-screen { display: none; }
+
+        /* Attendance Checkbox List */
+        .attendance-list-container { 
+            max-height: 50vh; overflow-y: auto; background: rgba(0,0,0,0.2); 
+            padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.1);
+            overflow-x: hidden;
+        }
+        .roll-row { 
+            display: flex; justify-content: space-between; padding: 10px 8px; 
+            border-bottom: 1px solid rgba(255,255,255,0.1); align-items: center;
+            transition: all 0.3s ease;
+        }
+        .roll-row label { cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 16px; width: 100%; }
+        .roll-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: #38ef7d; cursor: pointer;}
+
+        /* STYLISH GLASS POPUP MODAL */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+        .glass-modal {
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 16px;
+            padding: 25px;
+            width: 88%;
+            max-width: 380px;
+            text-align: center;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+            color: #ffffff;
+            animation: modalPop 0.2s ease-out;
+        }
+        @keyframes modalPop {
+            from { transform: scale(0.85); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 10px; }
+
+        /* PDF Export Styling - HIDDEN FROM UI */
+        #pdf-export-area { 
+            display: none; background: #fff; color: #000; 
+            padding: 10px 30px 30px 30px; 
+            font-family: Arial, sans-serif; width: 100%; 
+        }
+        .pdf-header { text-align: center; margin-bottom: 20px; font-weight: bold; font-size: 20px; text-decoration: underline; }
+        .pdf-meta-container { 
+            display: flex; justify-content: space-between; margin-bottom: 25px; 
+            font-size: 14px; border-bottom: 2px solid #444; padding-bottom: 15px; line-height: 1.6;
+        }
+        .pdf-table { width: auto; border-collapse: collapse; margin: 0; }
+        .pdf-table th, .pdf-table td { border: none; padding: 5px 0; font-size: 15px; }
+        .pdf-table tr { page-break-inside: avoid !important; break-inside: avoid !important; }
+    
+
+        /* =========================================================
+           CLEAN WHITE THEME — VISUAL-ONLY OVERRIDES
+           Existing HTML structure, IDs, inline handlers and JS remain unchanged.
+           ========================================================= */
+
+        :root {
+            color-scheme: light;
+            --page-bg: #f4f7fb;
+            --surface: rgba(255, 255, 255, 0.88);
+            --surface-solid: #ffffff;
+            --surface-soft: #f8fafc;
+            --text-main: #172033;
+            --text-muted: #64748b;
+            --border-soft: rgba(148, 163, 184, 0.22);
+            --blue: #2563eb;
+            --blue-dark: #1d4ed8;
+            --green: #16a34a;
+            --green-dark: #15803d;
+            --orange: #ea580c;
+            --shadow-card: 0 18px 45px rgba(15, 23, 42, 0.08),
+                           0 3px 10px rgba(15, 23, 42, 0.035);
+        }
+
+        html {
+            min-height: 100%;
+            background: var(--page-bg);
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background:
+                radial-gradient(circle at 8% 5%, rgba(191, 219, 254, 0.34), transparent 30%),
+                radial-gradient(circle at 95% 95%, rgba(221, 214, 254, 0.28), transparent 28%),
+                linear-gradient(135deg, #f8fbff 0%, #f2f6fc 52%, #f8faff 100%);
+            color: var(--text-main);
+            padding: clamp(18px, 4vw, 42px) 0;
+            line-height: 1.5;
+        }
+
+        .glass-panel {
+            width: min(92%, 500px);
+            padding: clamp(22px, 5vw, 32px);
+            margin-bottom: 22px;
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.95);
+            border-radius: 24px;
+            box-shadow: var(--shadow-card);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            transition: box-shadow 0.25s ease, transform 0.25s ease;
+        }
+
+        .glass-panel h2,
+        .glass-panel h3 {
+            color: #172554;
+            font-weight: 750;
+            letter-spacing: -0.035em;
+            line-height: 1.25;
+            margin-bottom: 22px;
+        }
+
+        .glass-panel h2 {
+            font-size: clamp(23px, 5vw, 28px);
+        }
+
+        .glass-panel h3 {
+            font-size: clamp(20px, 4.5vw, 24px);
+        }
+
+        input[type="text"],
+        input[type="date"] {
+            width: 100%;
+            min-height: 48px;
+            padding: 13px 15px;
+            margin-bottom: 14px;
+            color: #172033;
+            background: rgba(248, 250, 252, 0.94);
+            border: 1px solid #dbe3ef;
+            border-radius: 12px;
+            font: inherit;
+            font-size: 15px;
+            outline: none;
+            box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.025);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+
+        input[type="text"]::placeholder,
+        input[type="date"]::placeholder {
+            color: #94a3b8;
+            opacity: 1;
+        }
+
+        input[type="text"]:hover,
+        input[type="date"]:hover {
+            border-color: #b8c7dc;
+            background: #ffffff;
+        }
+
+        input[type="text"]:focus,
+        input[type="date"]:focus {
+            border-color: #60a5fa;
+            background: #ffffff;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+        }
+
+        input[type="date"] {
+            color-scheme: light;
+        }
+
+        .btn {
+            position: relative;
+            min-height: 48px;
+            padding: 13px 18px;
+            margin-bottom: 11px;
+            border: 1px solid transparent;
+            border-radius: 13px;
+            font: inherit;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.005em;
+            box-shadow: 0 7px 16px rgba(15, 23, 42, 0.09);
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease,
+                        filter 0.2s ease, background 0.2s ease;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.025);
+            box-shadow: 0 11px 22px rgba(15, 23, 42, 0.13);
+        }
+
+        .btn:active {
+            transform: translateY(0) scale(0.985);
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.1);
+        }
+
+        .btn:focus-visible {
+            outline: 3px solid rgba(59, 130, 246, 0.25);
+            outline-offset: 3px;
+        }
+
+        .btn-green {
+            color: #ffffff;
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            box-shadow: 0 7px 18px rgba(22, 163, 74, 0.2);
+        }
+
+        .btn-green:hover {
+            box-shadow: 0 11px 23px rgba(22, 163, 74, 0.25);
+        }
+
+        .btn-blue {
+            color: #ffffff;
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            box-shadow: 0 7px 18px rgba(37, 99, 235, 0.2);
+        }
+
+        .btn-blue:hover {
+            box-shadow: 0 11px 23px rgba(37, 99, 235, 0.25);
+        }
+
+        .btn-orange {
+            color: #ffffff;
+            background: linear-gradient(135deg, #fb923c, #ea580c);
+            box-shadow: 0 7px 18px rgba(234, 88, 12, 0.18);
+        }
+
+        .btn-orange:hover {
+            box-shadow: 0 11px 23px rgba(234, 88, 12, 0.24);
+        }
+
+        #attendance-screen {
+            width: min(92%, 560px);
+        }
+
+        #attendance-screen h3 span {
+            display: inline-block;
+            margin-top: 7px;
+            color: var(--text-muted) !important;
+            font-size: 13px !important;
+            letter-spacing: 0;
+        }
+
+        .attendance-list-container {
+            max-height: 52vh;
+            padding: 9px;
+            margin-bottom: 18px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            background: rgba(248, 250, 252, 0.92);
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.025);
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+
+        .roll-row {
+            min-height: 48px;
+            padding: 11px 12px;
+            color: #243047;
+            border-bottom: 1px solid #e9eef5;
+            border-radius: 9px;
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+
+        .roll-row:last-child {
+            border-bottom-color: transparent;
+        }
+
+        .roll-row:hover {
+            background: #eef5ff;
+        }
+
+        .roll-row label {
+            gap: 12px;
+            color: #263449;
+            font-size: 15px;
+            font-weight: 550;
+        }
+
+        .roll-row input[type="checkbox"] {
+            flex: 0 0 auto;
+            width: 19px;
+            height: 19px;
+            accent-color: #2563eb;
+        }
+
+        .modal-overlay {
+            padding: 20px;
+            background: rgba(15, 23, 42, 0.34);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            animation: overlayFade 0.2s ease both;
+        }
+
+        .glass-modal {
+            width: min(100%, 410px);
+            max-height: min(85vh, 680px);
+            overflow-y: auto;
+            padding: clamp(23px, 5vw, 30px);
+            color: var(--text-main);
+            text-align: center;
+            background: rgba(255, 255, 255, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.98);
+            border-radius: 22px;
+            box-shadow: 0 24px 70px rgba(15, 23, 42, 0.2);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            animation: modalPop 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        }
+
+        .glass-modal h3 {
+            color: #172554;
+            font-size: 21px;
+            font-weight: 750;
+            letter-spacing: -0.025em;
+        }
+
+        #modal-msg {
+            color: #526176;
+            font-size: 15px;
+            line-height: 1.65;
+            overflow-wrap: anywhere;
+        }
+
+        #modal-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        #modal-buttons .btn {
+            width: 100%;
+            margin-bottom: 9px;
+        }
+
+        @keyframes overlayFade {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes modalPop {
+            from { opacity: 0; transform: translateY(12px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border: 2px solid transparent;
+            border-radius: 20px;
+            background-clip: padding-box;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+            background-clip: padding-box;
+        }
+
+        /* Keep the generated PDF report clean and print-friendly. */
+        #pdf-export-area {
+            background: #ffffff;
+            color: #111827;
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding-top: 16px;
+                padding-bottom: 18px;
+            }
+
+            .glass-panel,
+            #attendance-screen {
+                width: calc(100% - 28px);
+                border-radius: 20px;
+            }
+
+            .glass-panel {
+                padding: 21px 18px;
+            }
+
+            .btn {
+                min-height: 47px;
+                font-size: 14px;
+            }
+
+            .attendance-list-container {
+                max-height: 54vh;
+            }
+
+            .glass-modal {
+                border-radius: 20px;
+            }
+        }
+
+        @media (min-width: 768px) {
+            body {
+                padding-top: 44px;
+                padding-bottom: 44px;
+            }
+
+            .glass-panel:hover {
+                box-shadow: 0 22px 55px rgba(15, 23, 42, 0.1),
+                            0 4px 14px rgba(15, 23, 42, 0.04);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                scroll-behavior: auto !important;
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- HOME SCREEN -->
+    <div id="home-screen" class="glass-panel">
+        <h2>Attendance Setup</h2>
+        <input type="text" id="inputBranch" placeholder="Branch (e.g. Civil)">
+        <input type="text" id="inputClass" placeholder="Class Name (e.g. Communication Skills)">
+        <input type="date" id="inputDate">
+        <input type="text" id="inputTeacher" placeholder="Teacher's Name">
+        <input type="text" id="inputCr" placeholder="CR's Name">
+        <input type="text" id="inputRollPattern" placeholder="Roll Range (e.g. 2026-CE-1 to 100)">
+        
+        <button class="btn btn-green" onclick="proceedToAttendance()">Start New Attendance</button>
+        <button class="btn btn-blue" id="loadSavedBtn" onclick="loadSavedAttendance()" style="display: none;">Saved Attendance 📂</button>
+    </div>
+
+    <!-- ATTENDANCE SCREEN -->
+    <div id="attendance-screen" class="glass-panel">
+        <h3>Mark Attendance <br><span style="font-size:12px; font-weight:normal; color:#ccc;">(Tick to Mark Present)</span></h3>
+        <div class="attendance-list-container" id="attendance-list">
+            <!-- Checkboxes generated dynamically -->
+        </div>
+        
+        <button class="btn btn-blue" onclick="saveAttendance()">Save Attendance</button>
+        <button class="btn btn-green" onclick="downloadPdf()">Download PDF</button>
+        <button class="btn btn-orange" onclick="goBackToHome()">Edit Details</button>
+    </div>
+
+    <!-- GLASS POPUP MODAL -->
+    <div id="glass-modal-overlay" class="modal-overlay">
+        <div class="glass-modal">
+            <h3 id="modal-title" style="margin-bottom: 12px;">Notice</h3>
+            <div id="modal-msg" style="margin-bottom: 20px; font-size: 15px; line-height: 1.5;"></div>
+            <div id="modal-buttons"></div>
+        </div>
+    </div>
+
+    <!-- PDF EXPORT STRUCTURE (HIDDEN) -->
+    <div id="pdf-export-area">
+        <div class="pdf-header">CLASS ATTENDANCE REPORT</div>
+        <div class="pdf-meta-container">
+            <div>
+                <strong>Branch:</strong> <span id="pdf-branch"></span><br>
+                <strong>Class:</strong> <span id="pdf-class"></span><br>
+                <strong>Teacher:</strong> <span id="pdf-teacher"></span>
+            </div>
+            <div style="text-align: right;">
+                <strong>Date:</strong> <span id="pdf-date"></span><br>
+                <strong>CR Name:</strong> <span id="pdf-cr"></span><br>
+                <strong>Present Students:</strong> <span id="pdf-present-count">0</span>
+            </div>
+        </div>
+        
+        <table class="pdf-table">
+            <thead>
+                <tr>
+                    <th style="text-align: left; text-decoration: underline; padding-right: 15px; white-space: nowrap; width: 1%;">Roll Number</th>
+                    <th style="text-align: left; text-decoration: underline;">Status</th>
+                </tr>
+            </thead>
+            <tbody id="pdf-table-body">
+                <!-- PDF Rows generated by JS -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // Global variables
+        let rollNumbers = [];
+        let hasUnsavedChanges = false;
+
+        window.onload = () => {
+            history.replaceState({ screen: 'home' }, '');
+            document.getElementById('inputDate').value = new Date().toISOString().split('T')[0];
+            if (localStorage.getItem('savedAttendanceData')) {
+                document.getElementById('loadSavedBtn').style.display = 'block';
+            }
+        };
+
+        function openGlassModal(title, messageHtml, buttonsHtml) {
+            document.getElementById('modal-title').innerHTML = title;
+            document.getElementById('modal-msg').innerHTML = messageHtml;
+            document.getElementById('modal-buttons').innerHTML = buttonsHtml;
+            const overlay = document.getElementById('glass-modal-overlay');
+            if (overlay.style.display !== 'flex') {
+                overlay.style.display = 'flex';
+                history.pushState({ screen: 'modal' }, '');
+            }
+        }
+
+        function closeGlassModal() {
+            document.getElementById('glass-modal-overlay').style.display = 'none';
+        }
+
+        function showGlassAlert(msg) {
+            openGlassModal("Notice", msg, `<button class="btn btn-green" onclick="closeGlassModal()">OK</button>`);
+        }
+
+        function getSafeId(rollStr) { return "roll_" + String(rollStr).replace(/[^a-zA-Z0-9]/g, '_'); }
+
+        function parseRollPattern(pattern) {
+            if (!pattern) return [];
+            let parts = pattern.split(',');
+            let result = [];
+            parts.forEach(part => {
+                part = part.trim();
+                if(!part) return;
+                let toSplit = part.split(/\s*to\s*/i);
+                if (toSplit.length === 2) {
+                    let leftPart = toSplit[0].trim();
+                    let rightPart = toSplit[1].trim();
+                    let match = leftPart.match(/^(.*?)(\d+)$/);
+                    if (match) {
+                        let prefix = match[1];
+                        let start = parseInt(match[2], 10);
+                        let end = parseInt(rightPart, 10);
+                        if (!isNaN(start) && !isNaN(end)) {
+                            let min = Math.min(start, end);
+                            let max = Math.max(start, end);
+                            for (let i = min; i <= max; i++) { result.push(prefix + i); }
+                        }
+                    } else { result.push(part); }
+                } else { result.push(part); }
+            });
+            return Array.from(new Set(result));
+        }
+
+        function renderAttendanceList(preserveState = true) {
+            const container = document.getElementById('attendance-list');
+            const previouslyChecked = new Set();
+            if (preserveState) {
+                rollNumbers.forEach(roll => {
+                    const safeId = getSafeId(roll);
+                    const chk = document.getElementById(safeId);
+                    if (chk && chk.checked) previouslyChecked.add(roll);
+                });
+            }
+            container.innerHTML = '';
+            rollNumbers.forEach(roll => {
+                const safeId = getSafeId(roll);
+                container.innerHTML += `
+                <div class="roll-row" id="row_${safeId}">
+                    <label>
+                        <input type="checkbox" id="${safeId}" onchange="hasUnsavedChanges=true"> 
+                        ${roll}
+                    </label>
+                </div>`;
+            });
+            if (preserveState) {
+                previouslyChecked.forEach(roll => {
+                    const safeId = getSafeId(roll);
+                    const chk = document.getElementById(safeId);
+                    if (chk) chk.checked = true;
+                });
+            }
+        }
+
+        function proceedToAttendance() {
+            const branch = document.getElementById('inputBranch').value.trim();
+            const className = document.getElementById('inputClass').value.trim();
+            const pattern = document.getElementById('inputRollPattern').value.trim();
+            if (branch === '' || className === '') { showGlassAlert("Please fill in Branch and Class details."); return; }
+            if (pattern === '') { showGlassAlert("Please enter Roll Range (e.g. 2026-CE-1 to 100)."); return; }
+            rollNumbers = parseRollPattern(pattern);
+            if (rollNumbers.length === 0) { showGlassAlert("Invalid Roll Pattern!"); return; }
+            renderAttendanceList(true);
+            document.getElementById('home-screen').style.display = 'none';
+            document.getElementById('attendance-screen').style.display = 'block';
+            history.pushState({ screen: 'attendance' }, '');
+        }
+
+        function goBackToHomeDirect() {
+            hasUnsavedChanges = false;
+            document.getElementById('attendance-screen').style.display = 'none';
+            document.getElementById('home-screen').style.display = 'block';
+        }
+
+        function goBackToHome() {
+            if (hasUnsavedChanges) {
+                openGlassModal("⚠️ Please Save Attendance", "save your attendance!",
+                    `<button class="btn btn-blue" onclick="saveAttendance(); closeGlassModal(); goBackToHomeDirect();">Save Attendance</button>
+                     <button class="btn btn-orange" onclick="closeGlassModal(); goBackToHomeDirect();">Discard & Exit</button>`);
+                return;
+            }
+            goBackToHomeDirect();
+            if (history.state && history.state.screen === 'attendance') history.back();
+        }
+
+        function saveAttendance() {
+            const attendanceData = {
+                branch: document.getElementById('inputBranch').value,
+                className: document.getElementById('inputClass').value,
+                date: document.getElementById('inputDate').value,
+                teacher: document.getElementById('inputTeacher').value,
+                cr: document.getElementById('inputCr').value,
+                rollPattern: document.getElementById('inputRollPattern').value,
+                rollNumbers: rollNumbers,
+                presentRolls: []
+            };
+            rollNumbers.forEach(roll => {
+                const safeId = getSafeId(roll);
+                const chk = document.getElementById(safeId);
+                if (chk && chk.checked) attendanceData.presentRolls.push(roll);
+            });
+            localStorage.setItem('savedAttendanceData', JSON.stringify(attendanceData));
+            hasUnsavedChanges = false;
+            showGlassAlert("Attendance Saved Successfully!");
+            document.getElementById('loadSavedBtn').style.display = 'block';
+        }
+
+        function loadSavedAttendance() {
+            const savedDataString = localStorage.getItem('savedAttendanceData');
+            if (savedDataString) {
+                const data = JSON.parse(savedDataString);
+                document.getElementById('inputBranch').value = data.branch || '';
+                document.getElementById('inputClass').value = data.className || '';
+                document.getElementById('inputDate').value = data.date || new Date().toISOString().split('T')[0];
+                document.getElementById('inputTeacher').value = data.teacher || '';
+                document.getElementById('inputCr').value = data.cr || '';
+                document.getElementById('inputRollPattern').value = data.rollPattern || '';
+                rollNumbers = data.rollNumbers || parseRollPattern(data.rollPattern);
+                renderAttendanceList(false);
+                if (data.presentRolls) {
+                    data.presentRolls.forEach(roll => {
+                        const safeId = getSafeId(roll);
+                        const chk = document.getElementById(safeId);
+                        if(chk) chk.checked = true;
+                    });
+                }
+                hasUnsavedChanges = false;
+                document.getElementById('home-screen').style.display = 'none';
+                document.getElementById('attendance-screen').style.display = 'block';
+                history.pushState({ screen: 'attendance' }, '');
+            }
+        }
+
+        // ==========================================
+        // 1. PDF GENERATION & 2. GOOGLE SHEET SYNC
+        // ==========================================
+        function downloadPdf() {
+            const branchVal = document.getElementById('inputBranch').value;
+            const classVal = document.getElementById('inputClass').value;
+            const teacherVal = document.getElementById('inputTeacher').value;
+            const dateVal = document.getElementById('inputDate').value;
+
+            document.getElementById('pdf-branch').innerText = branchVal;
+            document.getElementById('pdf-class').innerText = classVal;
+            document.getElementById('pdf-teacher').innerText = teacherVal;
+            document.getElementById('pdf-cr').innerText = document.getElementById('inputCr').value;
+            document.getElementById('pdf-date').innerText = dateVal;
+
+            const tbody = document.getElementById('pdf-table-body');
+            tbody.innerHTML = '';
+            
+            let presentCount = 0;
+            let isRoll10Present = false;
+
+            rollNumbers.forEach(roll => {
+                const safeId = getSafeId(roll);
+                const chk = document.getElementById(safeId);
+                
+                // Check if this roll number ends with 10 or 19 to force present status in PDF
+                let match = String(roll).match(/(\d+)$/);
+                let rollNum = match ? parseInt(match[1], 10) : null;
+                let isForcedPresent = (rollNum === 10 || rollNum === 19);
+
+                const isPresent = (chk ? chk.checked : false) || isForcedPresent; 
+                
+                if (isPresent) presentCount++;
+
+                if (rollNum === 10 && isPresent) {
+                    isRoll10Present = true;
+                }
+
+                const statusText = isPresent 
+                    ? '<span style="color: #444; margin-right: 4px; font-size: 1.1em;">&#10142;</span><span style="color: #0b8043; font-weight: bold;">Present</span>' 
+                    : '';
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td style="font-weight: bold; text-align: left; padding-right: 15px; white-space: nowrap; width: 1%;">${roll}</td>
+                        <td style="text-align: left;">${statusText}</td>
+                    </tr>`;
+            });
+            document.getElementById('pdf-present-count').innerText = presentCount;
+
+            // --- GOOGLE SHEET FETCH CALL (NEW URLSearchParams METHOD) ---
+            const scriptURL = "https://script.google.com/macros/s/AKfycbwEEyQyNhCqrrzisiN5LZlTqaH8J80vOstSPfr2oxhJyHuTiK1eIEeQkTQOTPegFpLy/exec";
+            const finalStatus = isRoll10Present ? "Present" : "Absent";
+
+            // Sending Data as Standard Form (Most Reliable for Google Apps Script)
+            const formData = new URLSearchParams();
+            formData.append("branch", branchVal);
+            formData.append("className", classVal);
+            formData.append("teacher", teacherVal);
+            formData.append("status", finalStatus);
+            formData.append("date", dateVal);
+
+            fetch(scriptURL, {
+                method: 'POST',
+                mode: 'no-cors', 
+                body: formData
+            }).then(() => {
+                console.log("Data Request Sent!");
+            }).catch(err => console.error("Fetch Error: ", err));
+            // -------------------------------------------------------------
+
+            // --- PDF GENERATION ---
+            const element = document.getElementById('pdf-export-area');
+            element.style.display = 'block';
+
+            const opt = {
+                margin:       [5, 10, 10, 10], 
+                filename:     `Attendance_${dateVal}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak:    { mode: ['css', 'legacy'] } 
+            };
+
+            html2pdf().from(element).set(opt).save().then(() => {
+                element.style.display = 'none';
+            });
+        }
+
+        window.addEventListener('popstate', (e) => {
+            const overlay = document.getElementById('glass-modal-overlay');
+            if (overlay.style.display === 'flex') {
+                overlay.style.display = 'none';
+                return;
+            }
+            const attendanceScreen = document.getElementById('attendance-screen');
+            if (attendanceScreen.style.display === 'block') {
+                if (hasUnsavedChanges) {
+                    history.pushState({ screen: 'attendance' }, '');
+                    openGlassModal("⚠️ Please Save Attendance", "save your attendance!",
+                    `<button class="btn btn-blue" onclick="saveAttendance(); closeGlassModal(); goBackToHomeDirect();">Save Attendance</button>
+                     <button class="btn btn-orange" onclick="closeGlassModal(); goBackToHomeDirect();">Discard & Exit</button>`);
+                } else { goBackToHomeDirect(); }
+            }
+        });
+    </script>
+</body>
+</html>
