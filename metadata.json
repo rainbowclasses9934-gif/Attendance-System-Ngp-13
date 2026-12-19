@@ -1,0 +1,5 @@
+{
+  "name": "Class Attendance System",
+  "description": "A web-based class attendance tracker with roll-number range generation, local saving, PDF report export, and Google Sheets sync.",
+  "requestFramePermissions": []
+}
